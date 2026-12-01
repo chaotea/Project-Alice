@@ -1,4 +1,79 @@
 // BEGIN prelude
+#include "gui_setting_slider.hpp"
+
+namespace alice_ui {
+
+// returns the field of a budget settings struct that a budget category controls, or nullptr if the category has no setting
+inline int8_t* budget_setting_field(command::budget_settings_data& vals, int32_t category) {
+	switch(category) {
+	case budget_categories::poor_tax: return &vals.poor_tax;
+	case budget_categories::middle_tax: return &vals.middle_tax;
+	case budget_categories::rich_tax: return &vals.rich_tax;
+	case budget_categories::tariffs_import: return &vals.tariffs_import;
+	case budget_categories::tariffs_export: return &vals.tariffs_export;
+	case budget_categories::social: return &vals.social_spending;
+	case budget_categories::military: return &vals.military_spending;
+	case budget_categories::education: return &vals.education_spending;
+	case budget_categories::admin: return &vals.administrative_spending;
+	case budget_categories::domestic_investment: return &vals.domestic_investment;
+	case budget_categories::overseas_spending: return &vals.overseas;
+	case budget_categories::subsidies: return &vals.subsidies;
+	case budget_categories::construction: return &vals.construction_spending;
+	case budget_categories::army_upkeep: return &vals.land_spending;
+	case budget_categories::navy_upkeep: return &vals.naval_spending;
+	case budget_categories::stockpile: return &vals.stockpile_spending;
+	default: return nullptr;
+	}
+}
+
+// current setting of a budget category for a nation, or -1 if the category has no setting
+inline int32_t budget_setting_value(sys::state& state, dcon::nation_id n, int32_t category) {
+	switch(category) {
+	case budget_categories::poor_tax: return state.world.nation_get_poor_tax(n);
+	case budget_categories::middle_tax: return state.world.nation_get_middle_tax(n);
+	case budget_categories::rich_tax: return state.world.nation_get_rich_tax(n);
+	case budget_categories::tariffs_import: return state.world.nation_get_tariffs_import(n);
+	case budget_categories::tariffs_export: return state.world.nation_get_tariffs_export(n);
+	case budget_categories::social: return state.world.nation_get_social_spending(n);
+	case budget_categories::military: return state.world.nation_get_military_spending(n);
+	case budget_categories::education: return state.world.nation_get_education_spending(n);
+	case budget_categories::admin: return state.world.nation_get_administrative_spending(n);
+	case budget_categories::domestic_investment: return state.world.nation_get_domestic_investment_spending(n);
+	case budget_categories::overseas_spending: return state.world.nation_get_overseas_spending(n);
+	case budget_categories::subsidies: return state.world.nation_get_subsidies_spending(n);
+	case budget_categories::construction: return state.world.nation_get_construction_spending(n);
+	case budget_categories::army_upkeep: return state.world.nation_get_land_spending(n);
+	case budget_categories::navy_upkeep: return state.world.nation_get_naval_spending(n);
+	case budget_categories::stockpile: return state.world.nation_get_stockpile_spending(n);
+	default: return -1;
+	}
+}
+
+// slider for a budget category's setting, replacing the step buttons in the section header
+class budget_setting_slider : public ui::setting_slider {
+public:
+	bool has_setting(sys::state& state) noexcept override {
+		return budget_setting_value(state, state.local_player_nation, category) >= 0;
+	}
+	int32_t current_value(sys::state& state) noexcept override {
+		return budget_setting_value(state, state.local_player_nation, category);
+	}
+	int32_t minimum(sys::state& state) noexcept override {
+		auto vals = economy::budget_minimums(state, state.local_player_nation);
+		return *budget_setting_field(vals, category);
+	}
+	int32_t maximum(sys::state& state) noexcept override {
+		auto vals = economy::budget_maximums(state, state.local_player_nation);
+		return *budget_setting_field(vals, category);
+	}
+	void commit(sys::state& state, int32_t value) noexcept override {
+		auto vals = command::make_empty_budget_settings();
+		*budget_setting_field(vals, category) = int8_t(value);
+		command::change_budget_settings(state, state.local_player_nation, vals);
+	}
+};
+
+}
 // END
 
 namespace alice_ui {
@@ -495,6 +570,13 @@ struct budgetwindow_main_t : public layout_window_element {
 std::unique_ptr<ui::element_base> make_budgetwindow_main(sys::state& state);
 struct budgetwindow_section_header_t : public layout_window_element {
 // BEGIN section_header::variables
+	std::unique_ptr<budget_setting_slider> setting_slider;
+	void impl_on_update(sys::state& state) noexcept override {
+		layout_window_element::impl_on_update(state);
+		if(setting_slider)
+			setting_slider->category = section_type;
+		ui::replace_step_buttons_with_slider(state, children, setting_slider.get(), llbutton.get(), lbutton.get(), rbutton.get(), rrbutton.get(), setting_amount.get());
+	}
 // END
 	int32_t section_type;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<ui::lua_scripted_element>> scripted_elements;
@@ -3804,6 +3886,7 @@ void budgetwindow_section_header_t::on_create(sys::state& state) noexcept {
 	page_text_color = win_data.page_text_color;
 	create_layout_level(state, layout, win_data.layout_data, win_data.layout_data_size);
 // BEGIN section_header::create
+	setting_slider = ui::make_setting_slider<budget_setting_slider>(state, this);
 // END
 }
 std::unique_ptr<ui::element_base> make_budgetwindow_section_header(sys::state& state) {
