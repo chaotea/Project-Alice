@@ -4343,7 +4343,10 @@ void trade_dashboard_main_t::on_create(sys::state& state) noexcept {
 	create_layout_level(state, layout, win_data.layout_data, win_data.layout_data_size);
 // BEGIN main::create
 	auto it = state.ui_state.defs_by_name.find(state.lookup_key("alice_country_trade"));
-	if(it != state.ui_state.defs_by_name.end()) {
+	if(state.ui_state.trade_subwindow) {
+		// the top bar's Trade tab already made the classic trade window; toggle that one
+		old_window_container = state.ui_state.trade_subwindow;
+	} else if(it != state.ui_state.defs_by_name.end()) {
 		auto uptr = std::make_unique<ui::trade_window>();
 		uptr->parent = this;
 		auto cptr = uptr.get();

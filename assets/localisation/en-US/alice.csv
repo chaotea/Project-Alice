@@ -1493,6 +1493,7 @@ alice_reform_support_header;Political support for this reform (a total of 50% or
 alice_no_current_support;Currently there is no political support for this reform
 alice_unciv_reform_cost;Reform cost: $x$
 trade_global_data;World
+alice_trade_dashboard;Dashboard
 trade_nation_data;Domestic
 trade_good_stats_global;Nations
 trade_good_stats_markets;Markets

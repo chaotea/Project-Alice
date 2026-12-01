@@ -7,6 +7,7 @@
 #include "gui_technology_window.hpp"
 #include "gui_politics_window.hpp"
 #include "gui_military_window.hpp"
+#include "gui_trade_window.hpp"
 #include "gui_chat_window.hpp"
 #include "gui_common_elements.hpp"
 #include "gui_diplomacy_request_templates.hpp"
@@ -2316,12 +2317,17 @@ public:
 		} else if(name == "topbarbutton_trade") {
 			auto btn = make_element_by_type<topbar_trade_tab_button>(state, id);
 
-			//auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
-			auto tab = alice_ui::make_trade_dashboard_main(state);
+			auto tab = make_element_by_type<trade_window>(state, "alice_country_trade");
 			tab->set_visible(state, false);
 			btn->topbar_subwindow = tab.get();
-
 			state.ui_state.trade_subwindow = tab.get();
+
+			// the newer trade dashboard opens from a button in the classic trade window
+			auto dashboard = alice_ui::make_trade_dashboard_main(state);
+			dashboard->set_visible(state, false);
+			tab->dashboard = dashboard.get();
+			state.ui_state.root->add_child_to_back(std::move(dashboard));
+
 			state.ui_state.root->add_child_to_back(std::move(tab));
 			return btn;
 		} else if(name == "topbarbutton_diplomacy") {
