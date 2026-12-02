@@ -19,7 +19,13 @@ class trade_window : public window_element_base {
 	table::display<dcon::nation_id>* table_trade_good_stats = nullptr;
 	table::display<dcon::market_id>* table_trade_good_stats_market = nullptr;
 
+	// extra elements cloned from the last table tab, for the button that opens the trade dashboard
+	std::unique_ptr<element_base> dashboard_button_bg;
+	std::unique_ptr<element_base> dashboard_button;
+
 public:
+	element_base* dashboard = nullptr;
+
 	void on_create(sys::state& state) noexcept override;
 	std::unique_ptr<element_base> make_child(sys::state& state, std::string_view name, dcon::gui_def_id id) noexcept override;
 	void on_update(sys::state& state) noexcept override;

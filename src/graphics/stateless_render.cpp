@@ -55,7 +55,11 @@ void text_render(
 	text::font& f
 ) {
 #ifdef __APPLE__
+	// without glBindVertexBuffer (GL 4.3) the attributes must be re-pointed at the new buffer,
+	// or glyphs are drawn with whatever vertices were bound last (e.g. a line graph's)
 	glBindBuffer(GL_ARRAY_BUFFER, square_buffer);
+	glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(GLfloat) * 4, (void*)0);
+	glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(GLfloat) * 4, (void*)(sizeof(GLfloat) * 2));
 #else
 	glBindVertexBuffer(0, square_buffer, 0, sizeof(GLfloat) * 4);
 #endif

@@ -954,6 +954,7 @@ std::string get_name_as_string(sys::state& state, dcon::nation_id n);
 std::string get_name_as_string(sys::state& state, dcon::ideology_id n);
 std::string get_name_as_string(sys::state& state, dcon::political_party_id n);
 std::string get_name_as_string(sys::state& state, dcon::religion_id n);
+std::string get_name_as_string(sys::state& state, dcon::pop_type_id n);
 std::string get_name_as_string(sys::state& state, dcon::technology_id n);
 std::string get_name_as_string(sys::state& state, dcon::culture_id n);
 std::string get_name_as_string(sys::state& state, dcon::commodity_id n);

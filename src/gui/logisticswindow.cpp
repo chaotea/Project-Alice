@@ -7,6 +7,75 @@
 
 #include "container_types.hpp"
 #include "construction.hpp"
+#include "gui_setting_slider.hpp"
+
+namespace alice_ui {
+
+// slider for a logistics consumption setting, replacing the step buttons in the section header
+class logistics_setting_slider : public ui::setting_slider {
+public:
+	bool has_setting(sys::state& state) noexcept override {
+		return 0 <= category && category < logistic_categories::category_count;
+	}
+	int32_t current_value(sys::state& state) noexcept override {
+		auto n = state.local_player_nation;
+		switch(category) {
+		case logistic_categories::land_reinforcement: return state.world.nation_get_land_reinforcement_consumption(n);
+		case logistic_categories::land_supply: return state.world.nation_get_land_supply_consumption(n);
+		case logistic_categories::naval_reinforcement: return state.world.nation_get_naval_reinforcement_consumption(n);
+		case logistic_categories::naval_supply: return state.world.nation_get_naval_supply_consumption(n);
+		case logistic_categories::army_construction: return state.world.nation_get_army_construction_consumption(n);
+		case logistic_categories::naval_construction: return state.world.nation_get_navy_construction_consumption(n);
+		case logistic_categories::factory_construction: return state.world.nation_get_factory_construction_consumption(n);
+		case logistic_categories::building_construction: return state.world.nation_get_building_construction_consumption(n);
+		default: return 0;
+		}
+	}
+	int32_t minimum(sys::state& state) noexcept override {
+		auto n = state.local_player_nation;
+		switch(category) {
+		case logistic_categories::land_reinforcement: return logistics::army_reinforcement_setting_min(state, n);
+		case logistic_categories::land_supply: return logistics::army_supply_setting_min(state, n);
+		case logistic_categories::naval_reinforcement: return logistics::navy_reinforcement_setting_min(state, n);
+		case logistic_categories::naval_supply: return logistics::navy_supply_setting_min(state, n);
+		case logistic_categories::army_construction: return logistics::army_construction_setting_min(state, n);
+		case logistic_categories::naval_construction: return logistics::navy_construction_setting_min(state, n);
+		case logistic_categories::factory_construction: return logistics::factory_construction_setting_min(state, n);
+		case logistic_categories::building_construction: return logistics::building_construction_setting_min(state, n);
+		default: return 0;
+		}
+	}
+	int32_t maximum(sys::state& state) noexcept override {
+		auto n = state.local_player_nation;
+		switch(category) {
+		case logistic_categories::land_reinforcement: return logistics::army_reinforcement_setting_max(state, n);
+		case logistic_categories::land_supply: return logistics::army_supply_setting_max(state, n);
+		case logistic_categories::naval_reinforcement: return logistics::navy_reinforcement_setting_max(state, n);
+		case logistic_categories::naval_supply: return logistics::navy_supply_setting_max(state, n);
+		case logistic_categories::army_construction: return logistics::army_construction_setting_max(state, n);
+		case logistic_categories::naval_construction: return logistics::navy_construction_setting_max(state, n);
+		case logistic_categories::factory_construction: return logistics::factory_construction_setting_max(state, n);
+		case logistic_categories::building_construction: return logistics::building_construction_setting_max(state, n);
+		default: return 100;
+		}
+	}
+	void commit(sys::state& state, int32_t value) noexcept override {
+		auto v = int8_t(value);
+		switch(category) {
+		case logistic_categories::land_reinforcement: command::change_army_reinforcement_consumption_setting(state, v); break;
+		case logistic_categories::land_supply: command::change_army_supply_consumption_setting(state, v); break;
+		case logistic_categories::naval_reinforcement: command::change_navy_reinforcement_consumption_setting(state, v); break;
+		case logistic_categories::naval_supply: command::change_navy_supply_consumption_setting(state, v); break;
+		case logistic_categories::army_construction: command::change_army_construction_consumption_setting(state, v); break;
+		case logistic_categories::naval_construction: command::change_navy_construction_consumption_setting(state, v); break;
+		case logistic_categories::factory_construction: command::change_factory_construction_consumption_setting(state, v); break;
+		case logistic_categories::building_construction: command::change_building_construction_consumption_setting(state, v); break;
+		default: break;
+		}
+	}
+};
+
+}
 // END
 
 namespace alice_ui {
@@ -524,6 +593,13 @@ struct logisticswindow_main_t : public layout_window_element {
 std::unique_ptr<ui::element_base> make_logisticswindow_main(sys::state& state);
 struct logisticswindow_section_header_t : public layout_window_element {
 // BEGIN section_header::variables
+	std::unique_ptr<logistics_setting_slider> setting_slider;
+	void impl_on_update(sys::state& state) noexcept override {
+		layout_window_element::impl_on_update(state);
+		if(setting_slider)
+			setting_slider->category = section_type;
+		ui::replace_step_buttons_with_slider(state, children, setting_slider.get(), llbutton.get(), lbutton.get(), rbutton.get(), rrbutton.get(), setting_amount.get());
+	}
 // END
 	int32_t section_type;
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<ui::lua_scripted_element>> scripted_elements;
@@ -2952,6 +3028,7 @@ void logisticswindow_section_header_t::on_create(sys::state& state) noexcept {
 	page_text_color = win_data.page_text_color;
 	create_layout_level(state, layout, win_data.layout_data, win_data.layout_data_size);
 // BEGIN section_header::create
+	setting_slider = ui::make_setting_slider<logistics_setting_slider>(state, this);
 // END
 }
 std::unique_ptr<ui::element_base> make_logisticswindow_section_header(sys::state& state) {

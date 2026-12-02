@@ -1493,6 +1493,7 @@ alice_reform_support_header;Political support for this reform (a total of 50% or
 alice_no_current_support;Currently there is no political support for this reform
 alice_unciv_reform_cost;Reform cost: $x$
 trade_global_data;World
+alice_trade_dashboard;Dashboard
 trade_nation_data;Domestic
 trade_good_stats_global;Nations
 trade_good_stats_markets;Markets
@@ -1661,6 +1662,45 @@ alice_budget_min;Min $x$
 alice_budget_overlord;Taxes to overlord
 alice_budget_expand_tt;Show detailed breakdown
 alice_budget_contract_tt;Hide detailed breakdown
+alice_budget_tt_top_sources;Biggest sources:
+alice_budget_title_balance;Budget: $x$ per day
+alice_budget_tt_refund_ratio;Share of this line's planned spending that is actually spent each day.
+alice_budget_tt_source;$name$: ?G$val$?!
+alice_budget_tt_taxable_income;Taxable income: $x$
+alice_budget_tt_tax_rate;Tax rate: $x$%
+alice_budget_tt_tax_efficiency;Collection efficiency: $x$
+alice_budget_tt_collected;Collected: ?G$x$?!
+alice_budget_tt_tariff_rate;Duty rate: $x$%
+alice_budget_tt_paid_first;This is fixed, and is paid before everything else.
+alice_budget_tt_share_of_full_pay;Pays $perc$% of full wages ($x$).
+alice_budget_tt_share_of_full_upkeep;Pays $perc$% of full upkeep.
+alice_budget_tt_share_of_treasury;Each day this line may spend $perc$% of your treasury ($x$).
+alice_budget_tt_no_social_laws;Your laws provide no pensions or unemployment benefits, so nothing is spent here.
+alice_budget_tt_no_subsidised_factories;No factories are subsidised, so nothing is spent here.
+alice_budget_tt_planned;Planned: $x$
+alice_budget_tt_actually_spent;Actually spent: ?R$x$?!
+alice_budget_tt_click_show;Click to show the full breakdown.
+alice_budget_tt_click_hide;Click to hide the breakdown.
+alice_budget_desc_diplomatic_income;Money from other countries: war subsidies, war indemnities and payments from your subjects.
+alice_budget_desc_poor_tax;Tax on the income of poor pops.
+alice_budget_desc_middle_tax;Tax on the income of middle-class pops.
+alice_budget_desc_rich_tax;Tax on the income of rich pops.
+alice_budget_desc_tariffs_import;Duties on goods your markets import from other countries.
+alice_budget_desc_tariffs_export;Duties on goods your markets export to other countries.
+alice_budget_desc_gold;Income from gold mines in your provinces.
+alice_budget_desc_diplomatic_expenses;Money paid to other countries, such as war subsidies, indemnities and taxes to your overlord.
+alice_budget_desc_social;Pensions and unemployment benefits, as far as your laws allow them.
+alice_budget_desc_military;Pay for your soldiers and officers.
+alice_budget_desc_education;Funding for schools and universities, which raise literacy.
+alice_budget_desc_admin;Pay for the officials who run your provinces.
+alice_budget_desc_domestic_investment;Spending on public works.
+alice_budget_desc_overseas_spending;Upkeep of your colonies and other overseas provinces.
+alice_budget_desc_subsidies;Payments that keep your subsidised factories running.
+alice_budget_desc_construction;Goods bought for buildings and units under construction.
+alice_budget_desc_army_upkeep;Supplies bought for your armies.
+alice_budget_desc_navy_upkeep;Supplies bought for your navies.
+alice_budget_desc_debt_payment;Interest on your loans.
+alice_budget_desc_stockpile;Goods bought to fill the national stockpile.
 alice_budget_admin_eff1;Admin.
 alice_budget_admin_eff2;Efficiency:
 alice_budget_chart_top;100%

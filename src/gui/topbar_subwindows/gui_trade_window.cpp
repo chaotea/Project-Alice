@@ -1569,8 +1569,30 @@ class switch_to_trade_good_markets_button : public button_element_base {
 	}
 };
 
+class open_trade_dashboard_button : public button_element_base {
+public:
+	void button_action(sys::state& state) noexcept override {
+		auto dashboard = static_cast<trade_window*>(parent)->dashboard;
+		if(!dashboard)
+			return;
+		dashboard->set_visible(state, !dashboard->is_visible());
+		if(dashboard->is_visible()) {
+			dashboard->impl_on_update(state);
+			state.ui_state.root->move_child_to_front(dashboard);
+		}
+	}
+};
+
+// spacing between the table tab buttons at the bottom of the window
+inline constexpr int16_t trade_tab_spacing = 175;
+
 void trade_window::on_create(sys::state& state) noexcept {
 	window_element_base::on_create(state);
+
+	if(dashboard_button_bg)
+		add_child_to_front(std::move(dashboard_button_bg));
+	if(dashboard_button)
+		add_child_to_front(std::move(dashboard_button));
 
 	auto ptr = make_element_by_type<trade_flow_window>(state, state.ui_state.defs_by_name.find(state.lookup_key("trade_flow"))->second.definition);
 	trade_flow_win = ptr.get();
@@ -1683,7 +1705,17 @@ std::unique_ptr<element_base> trade_window::make_child(sys::state& state, std::s
 	} else if(name == "market_table_trade_good_global") {
 		return make_element_by_type<switch_to_trade_good_button>(state, id);
 	} else if(name == "market_table_trade_good_markets") {
+		auto button = make_element_by_type<open_trade_dashboard_button>(state, id);
+		button->base_data.position.x += trade_tab_spacing;
+		auto key = state.lookup_key("alice_trade_dashboard");
+		button->set_button_text(state, key ? text::produce_simple_string(state, key) : std::string("Dashboard"));
+		dashboard_button = std::move(button);
 		return make_element_by_type<switch_to_trade_good_markets_button>(state, id);
+	} else if(name == "bg_market_table_trade_good_markets") {
+		auto bg = make_element_by_type<image_element_base>(state, id);
+		bg->base_data.position.x += trade_tab_spacing;
+		dashboard_button_bg = std::move(bg);
+		return make_element_by_type<image_element_base>(state, id);
 	} else if(name == "trade_details") {
 		auto ptr = make_element_by_type<trade_details_window>(state, id);
 		details_win = ptr.get();
