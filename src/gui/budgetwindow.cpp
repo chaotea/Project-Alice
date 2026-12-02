@@ -49,6 +49,189 @@ inline int32_t budget_setting_value(sys::state& state, dcon::nation_id n, int32_
 	}
 }
 
+// localisation key suffix for each budget category's description
+inline std::string_view budget_category_key(int32_t category) {
+	switch(category) {
+	case budget_categories::diplomatic_income: return "diplomatic_income";
+	case budget_categories::poor_tax: return "poor_tax";
+	case budget_categories::middle_tax: return "middle_tax";
+	case budget_categories::rich_tax: return "rich_tax";
+	case budget_categories::tariffs_import: return "tariffs_import";
+	case budget_categories::tariffs_export: return "tariffs_export";
+	case budget_categories::gold: return "gold";
+	case budget_categories::diplomatic_expenses: return "diplomatic_expenses";
+	case budget_categories::social: return "social";
+	case budget_categories::military: return "military";
+	case budget_categories::education: return "education";
+	case budget_categories::admin: return "admin";
+	case budget_categories::domestic_investment: return "domestic_investment";
+	case budget_categories::overseas_spending: return "overseas_spending";
+	case budget_categories::subsidies: return "subsidies";
+	case budget_categories::construction: return "construction";
+	case budget_categories::army_upkeep: return "army_upkeep";
+	case budget_categories::navy_upkeep: return "navy_upkeep";
+	case budget_categories::debt_payment: return "debt_payment";
+	case budget_categories::stockpile: return "stockpile";
+	default: return "";
+	}
+}
+
+inline economy::national_budget::budget_spending_category* budget_spending_entry(economy::national_budget::budget_spending_details& d, int32_t category) {
+	switch(category) {
+	case budget_categories::diplomatic_expenses: return &d.diplomacy;
+	case budget_categories::social: return &d.social;
+	case budget_categories::military: return &d.military_wages;
+	case budget_categories::education: return &d.education_wages;
+	case budget_categories::admin: return &d.administration_wages;
+	case budget_categories::domestic_investment: return &d.domestic_investments;
+	case budget_categories::overseas_spending: return &d.overseas_penalty;
+	case budget_categories::subsidies: return &d.subsidy;
+	case budget_categories::construction: return &d.construction_supplies;
+	case budget_categories::army_upkeep: return &d.military_supplies_land;
+	case budget_categories::navy_upkeep: return &d.military_supplies_navy;
+	case budget_categories::debt_payment: return &d.interest;
+	case budget_categories::stockpile: return &d.stockpile;
+	default: return nullptr;
+	}
+}
+
+// the biggest few named contributions, largest first
+inline void add_top_budget_sources(sys::state& state, text::columnar_layout& contents, std::vector<std::pair<std::string, float>> sources) {
+	if(sources.empty())
+		return;
+	std::sort(sources.begin(), sources.end(), [](auto const& a, auto const& b) { return a.second > b.second; });
+	text::add_line_break_to_layout(state, contents);
+	text::add_line(state, contents, "alice_budget_tt_top_sources");
+	for(size_t i = 0; i < sources.size() && i < 5; ++i) {
+		text::add_line(state, contents, "alice_budget_tt_source", text::variable_type::name, std::string_view(sources[i].first),
+			text::variable_type::val, text::fp_currency{ sources[i].second }, 15);
+	}
+}
+
+// what a budget line is, how its amount is worked out from the current numbers, and where the money comes from
+inline void budget_category_tooltip(sys::state& state, text::columnar_layout& contents, int32_t category) {
+	auto key = budget_category_key(category);
+	if(key.empty())
+		return;
+	auto n = state.local_player_nation;
+	text::add_line(state, contents, std::string("alice_budget_desc_") + std::string(key));
+	text::add_line_break_to_layout(state, contents);
+
+	switch(category) {
+	case budget_categories::poor_tax:
+	case budget_categories::middle_tax:
+	case budget_categories::rich_tax:
+	{
+		float base = 0.f;
+		float collected = 0.f;
+		std::vector<std::pair<std::string, float>> sources;
+		for(auto so : state.world.nation_get_province_ownership(n)) {
+			auto province = so.get_province();
+			auto info = economy::explain_tax_income_local(state, n, province);
+			auto amount = category == budget_categories::poor_tax ? info.poor : (category == budget_categories::middle_tax ? info.mid : info.rich);
+			base += category == budget_categories::poor_tax ? info.poor_potential : (category == budget_categories::middle_tax ? info.mid_potential : info.rich_potential);
+			collected += amount;
+			if(amount > 0.f)
+				sources.emplace_back(text::produce_simple_string(state, province.get_name()), amount);
+		}
+		auto rate = budget_setting_value(state, n, category);
+		auto expected = base * float(rate) / 100.f;
+		text::add_line(state, contents, "alice_budget_tt_taxable_income", text::variable_type::x, text::fp_currency{ base });
+		text::add_line(state, contents, "alice_budget_tt_tax_rate", text::variable_type::x, int64_t(rate));
+		text::add_line(state, contents, "alice_budget_tt_tax_efficiency", text::variable_type::x,
+			text::fp_percentage{ expected > 0.f ? collected / expected : 0.f });
+		text::add_line(state, contents, "alice_budget_tt_collected", text::variable_type::x, text::fp_currency{ collected });
+		add_top_budget_sources(state, contents, std::move(sources));
+	} break;
+	case budget_categories::tariffs_import:
+	case budget_categories::tariffs_export:
+	{
+		bool import = category == budget_categories::tariffs_import;
+		text::add_line(state, contents, "alice_budget_tt_tariff_rate", text::variable_type::x, int64_t(budget_setting_value(state, n, category)));
+		std::vector<std::pair<std::string, float>> sources;
+		for(auto& item : economy::explain_national_tariff(state, n, import, !import)) {
+			sources.emplace_back(
+				text::produce_simple_string(state, state.world.national_identity_get_name(state.world.nation_get_identity_from_identity_holder(item.trade_partner)))
+				+ " (" + text::produce_simple_string(state, state.world.commodity_get_name(item.commodity)) + ")",
+				item.tariff);
+		}
+		add_top_budget_sources(state, contents, std::move(sources));
+	} break;
+	case budget_categories::diplomatic_income:
+	case budget_categories::gold:
+		break;
+	default:
+	{
+		// spending
+		auto treasury = economy::estimate_next_budget(state, n);
+		auto details = economy::national_budget::estimate_budget_detailed(state, n, treasury);
+		auto entry = budget_spending_entry(details, category);
+		auto setting = budget_setting_value(state, n, category);
+		switch(category) {
+		case budget_categories::debt_payment:
+		case budget_categories::diplomatic_expenses:
+			text::add_line(state, contents, "alice_budget_tt_paid_first");
+			break;
+		case budget_categories::military:
+			text::add_line(state, contents, "alice_budget_tt_share_of_full_pay", text::variable_type::perc, int64_t(setting),
+				text::variable_type::x, text::fp_currency{ economy::national_budget::estimate_pop_payouts_by_income_type(state, n, culture::income_type::military) });
+			break;
+		case budget_categories::overseas_spending:
+			text::add_line(state, contents, "alice_budget_tt_share_of_full_upkeep", text::variable_type::perc, int64_t(setting));
+			break;
+		default:
+			text::add_line(state, contents, "alice_budget_tt_share_of_treasury", text::variable_type::perc, int64_t(setting),
+				text::variable_type::x, text::fp_currency{ treasury });
+			break;
+		}
+		if(category == budget_categories::social
+			&& std::max(0.f, state.world.nation_get_modifier_values(n, sys::national_mod_offsets::pension_level))
+				+ std::max(0.f, state.world.nation_get_modifier_values(n, sys::national_mod_offsets::unemployment_benefit)) == 0.f) {
+			text::add_line(state, contents, "alice_budget_tt_no_social_laws");
+		}
+		if(category == budget_categories::subsidies && state.world.nation_get_subsidy_token_total(n) == 0.f) {
+			text::add_line(state, contents, "alice_budget_tt_no_subsidised_factories");
+		}
+		if(entry) {
+			text::add_line(state, contents, "alice_budget_tt_planned", text::variable_type::x, text::fp_currency{ entry->dedicated_budget });
+			if(std::abs(entry->dedicated_budget - entry->actual_spending) > 0.01f)
+				text::add_line(state, contents, "alice_budget_tt_actually_spent", text::variable_type::x, text::fp_currency{ entry->actual_spending });
+		}
+	} break;
+	}
+
+	text::add_line_break_to_layout(state, contents);
+	text::add_line(state, contents, budget_categories::expanded[category] ? "alice_budget_tt_click_hide" : "alice_budget_tt_click_show");
+}
+
+// section type of the section header a label belongs to
+inline int32_t budget_section_of(sys::state& state, ui::element_base* label) {
+	if(!label->parent)
+		return -1;
+	auto p = (int32_t*)label->parent->get_by_name(state, "section_type");
+	return p ? *p : -1;
+}
+
+// the name and amount of each budget line: explain it on hover, show or hide its breakdown on click
+#define BUDGET_LINE_LABEL_BEHAVIOUR \
+	ui::tooltip_behavior has_tooltip(sys::state& state) noexcept override { \
+		return ui::tooltip_behavior::variable_tooltip; \
+	} \
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override { \
+		budget_category_tooltip(state, contents, budget_section_of(state, this)); \
+	} \
+	ui::message_result test_mouse(sys::state& state, int32_t x, int32_t y, ui::mouse_probe_type type) noexcept override { \
+		return (type == ui::mouse_probe_type::click || type == ui::mouse_probe_type::tooltip) ? ui::message_result::consumed : ui::message_result::unseen; \
+	} \
+	ui::message_result on_lbutton_down(sys::state& state, int32_t x, int32_t y, sys::key_modifiers mods) noexcept override { \
+		auto section = budget_section_of(state, this); \
+		if(0 <= section && section < budget_categories::category_count) { \
+			budget_categories::expanded[section] = !budget_categories::expanded[section]; \
+			state.game_state_updated.store(true, std::memory_order::release); \
+		} \
+		return ui::message_result::consumed; \
+	}
+
 // slider for a budget category's setting, replacing the step buttons in the section header
 class budget_setting_slider : public ui::setting_slider {
 public:
@@ -356,6 +539,7 @@ struct budgetwindow_main_espenses_table_t : public layout_generator {
 };
 struct budgetwindow_section_header_label_t : public alice_ui::template_label {
 // BEGIN section_header::label::variables
+	BUDGET_LINE_LABEL_BEHAVIOUR
 // END
 	void on_update(sys::state& state) noexcept override;
 };
@@ -402,6 +586,7 @@ struct budgetwindow_section_header_expand_button_t : public alice_ui::template_i
 };
 struct budgetwindow_section_header_total_amount_t : public alice_ui::template_label {
 // BEGIN section_header::total_amount::variables
+	BUDGET_LINE_LABEL_BEHAVIOUR
 // END
 	void on_update(sys::state& state) noexcept override;
 };
@@ -425,6 +610,15 @@ struct budgetwindow_section_header_max_setting_t : public alice_ui::template_lab
 };
 struct budgetwindow_section_header_refund_ratio_t : public alice_ui::template_label {
 // BEGIN section_header::refund_ratio::variables
+	ui::tooltip_behavior has_tooltip(sys::state& state) noexcept override {
+		return ui::tooltip_behavior::variable_tooltip;
+	}
+	void update_tooltip(sys::state& state, int32_t x, int32_t y, text::columnar_layout& contents) noexcept override {
+		text::add_line(state, contents, "alice_budget_tt_refund_ratio");
+	}
+	ui::message_result test_mouse(sys::state& state, int32_t x, int32_t y, ui::mouse_probe_type type) noexcept override {
+		return type == ui::mouse_probe_type::tooltip ? ui::message_result::consumed : ui::message_result::unseen;
+	}
 // END
 	void on_update(sys::state& state) noexcept override;
 };
@@ -487,6 +681,7 @@ struct budgetwindow_budget_header_contents_t : public ui::element_base {
 };
 struct budgetwindow_main_t : public layout_window_element {
 // BEGIN main::variables
+	int32_t fitted_for_height = -1;
 // END
 	ankerl::unordered_dense::map<std::string, std::unique_ptr<ui::lua_scripted_element>> scripted_elements;
 	std::unique_ptr<template_label> title;
@@ -1982,6 +2177,31 @@ ui::message_result budgetwindow_main_t::on_rbutton_down(sys::state& state, int32
 }
 void budgetwindow_main_t::on_update(sys::state& state) noexcept {
 // BEGIN main::update
+	// use the whole screen height below the top bar, so more of the budget fits on one page
+	{
+		auto screen_h = int32_t(ui::ui_height(state));
+		if(screen_h != fitted_for_height) {
+			fitted_for_height = screen_h;
+			constexpr int32_t top_clearance = 90;
+			base_data.size.y = int16_t(std::max(400, screen_h - top_clearance - 10));
+			auto abs = ui::get_absolute_location(state, *this);
+			base_data.position.y = int16_t(base_data.position.y + top_clearance - abs.y);
+		}
+	}
+	// show whether the budget is in surplus or deficit right in the title
+	if(title) {
+		auto n = state.local_player_nation;
+		float income = economy::estimate_diplomatic_income(state, n);
+		auto tax_info = economy::explain_tax_income(state, n);
+		income += tax_info.poor + tax_info.mid + tax_info.rich;
+		income += economy::estimate_tariff_import_income(state, n);
+		income += economy::estimate_tariff_export_income(state, n);
+		income += economy::estimate_gold_income(state, n);
+		auto spending = economy::national_budget::estimate_budget_detailed(state, n, economy::estimate_next_budget(state, n));
+		text::substitution_map m;
+		text::add_to_substitution_map(m, text::variable_type::x, text::fp_currency{ income - spending.total_actual_spending });
+		title->set_text(state, text::resolve_string_substitution(state, "alice_budget_title_balance", m));
+	}
 // END
 	income_table.update(state, this);
 	espenses_table.update(state, this);
