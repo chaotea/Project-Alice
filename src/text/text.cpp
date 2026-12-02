@@ -987,6 +987,9 @@ std::string get_name_as_string(sys::state& state, dcon::political_party_id n) {
 std::string get_name_as_string(sys::state& state, dcon::religion_id n) {
 	return text::produce_simple_string(state, state.world.religion_get_name(n));
 }
+std::string get_name_as_string(sys::state& state, dcon::pop_type_id n) {
+	return text::produce_simple_string(state, state.world.pop_type_get_name(n));
+}
 std::string get_name_as_string(sys::state& state, dcon::technology_id n){
 	return text::produce_simple_string(state, state.world.technology_get_name(n));
 }
